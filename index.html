@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>SparkAI — AI Chat Assistant</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <div class="app">
+            <header class="header">
+                <div class="brand">
+                    <div class="brand-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z" />
+                        </svg>
+                    </div>
+                    <div class="brand-text">
+                        <div class="brand-title-row">
+                            <h1>SparkAI</h1>
+                            <span id="status-badge" class="status-badge">
+                                <span class="status-dot" aria-hidden="true"></span>
+                                <span class="status-text">Ready</span>
+                            </span>
+                            <span id="turn-count" class="turn-badge">0 messages</span>
+                        </div>
+                        <p class="subtitle">Fast, private AI assistant</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button
+                        type="button"
+                        id="toggle-system-btn"
+                        class="clear-btn"
+                    >
+                        System Prompt
+                    </button>
+                    <button type="button" id="clear-btn" class="clear-btn">
+                        Clear
+                    </button>
+                </div>
+            </header>
+
+            <section id="system-panel" class="system-panel" hidden>
+                <div class="system-panel-row">
+                    <label for="system-preset">System Prompt</label>
+                    <select id="system-preset">
+                        <option value="default">Default Assistant</option>
+                        <option value="math-tutor">Patient Math Tutor</option>
+                        <option value="code-helper">Concise Code Helper</option>
+                        <option value="structured-data">Structured Data (JSON)</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                <textarea
+                    id="system-prompt-input"
+                    rows="2"
+                    placeholder="Set tone, role, or instructions for the assistant..."
+                    aria-label="System prompt"
+                ></textarea>
+            </section>
+
+            <main id="messages" class="messages" aria-live="polite">
+                <div class="message assistant">
+                    <div class="bubble">Hi! I'm SparkAI. Ask me anything or pick a prompt below to get started.</div>
+                </div>
+                <div id="suggestions" class="suggestions">
+                    <button type="button" class="chip" data-prompt="Explain REST vs GraphQL in a short comparison table.">REST vs GraphQL</button>
+                    <button type="button" class="chip" data-prompt="Tell me what to use for React.js optimization in one line.">React.js optimization</button>
+                    <button type="button" class="chip" data-prompt="Write a clean Python binary search function with a brief example.">Python binary search</button>
+                    <button type="button" class="chip" data-preset="structured-data" data-prompt="Extract name, role, experience_years, and skills as JSON from: Alice is a senior Python developer with 6 years of experience in Django and FastAPI.">Extract Structured JSON</button>
+                </div>
+            </main>
+
+            <div id="validation-msg" class="validation-msg" role="alert" aria-live="assertive" hidden></div>
+
+            <form id="chat-form" class="composer" novalidate>
+                <textarea
+                    id="prompt-input"
+                    rows="1"
+                    placeholder="Type a message... (Enter to send, Shift+Enter for newline)"
+                    aria-label="Chat message"
+                ></textarea>
+                <button type="submit" id="send-btn" class="send-btn">
+                    Send
+                </button>
+            </form>
+        </div>
+
+        <script type="module" src="js/main.js"></script>
+    </body>
+</html>
