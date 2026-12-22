@@ -211,7 +211,7 @@ body {
 
 .system-panel textarea {
   width: 100%;
-  resize: vertical;
+  resize: none;
   line-height: 1.45;
 }
 

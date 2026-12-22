@@ -9,12 +9,10 @@ A lightweight, dependency-free Python + Vanilla JS streaming AI chat application
 - **Rich Markdown, JSON & Copy support**:
   - Renders headings, lists, tables, blockquotes, inline code, `<br>`-separated code blocks inside tables, and formatted JSON responses.
   - Copies both clean `text/html` (for rich-text editors) and normalized `text/plain` (without raw `<br>` tags).
-- **Customizable system prompts**: Includes built-in presets (*Default Assistant*, *Patient Math Tutor*, *Concise Code Helper*, *Code Only (Python / JSON / Regex)*, *Structured Data (JSON)*, *Weather Forecaster*, *Web Page Summarizer*) and custom prompt persistence via `localStorage`.
+- **Customizable system prompts**: Includes *Default Assistant*, *Weather Forecaster*, and *Custom* prompt persistence via `localStorage`.
 - **Live Weather Forecasting**: Integrates with [WeatherAPI.com](https://www.weatherapi.com/) on the backend to inject current conditions and 3-day forecasts for weather queries.
 - **Safe Webpage Summarization**: Fetches public `http://`/`https://` URLs mentioned in chat with SSRF protection (blocking private, loopback, and reserved IPs) and injects extracted page content for summarization.
-- **In-app & CLI Prompt Graders**:
-  - Displays live `✓` / `⚠` Format and Valid JSON badges on assistant replies in *Code Only* and *Structured Data* modes.
-  - Includes `evals.py` to run automated Format and Valid Syntax checks (`Python`, `JSON`, `Regex`).
+- **CLI Prompt Graders**: Includes `evals.py` to run automated Format and Valid Syntax checks (`Python`, `JSON`, `Regex`).
 - **Optional HTTPS/TLS**: Supports `SSL_CERT_FILE` and `SSL_KEY_FILE` for serving over `https://`.
 - **Built-in security controls**:
   - Server-side API key isolation (`.env` excluded by `.gitignore`)
@@ -30,7 +28,9 @@ A lightweight, dependency-free Python + Vanilla JS streaming AI chat application
 .
 ├── app.py                  # Server entrypoint (ThreadingHTTPServer + optional TLS)
 ├── evals.py                # Automated prompt eval runner (Format & Valid Syntax graders)
-├── index.html              # SparkAI chat UI
+├── favicon.svg             # SparkAI tab icon
+├── index.html              # SparkAI chat UI & SEO/OG metadata
+├── og-image.jpg            # Open Graph social preview banner
 ├── style.css               # Dark theme & responsive styles
 ├── .env.example            # Environment variable template
 ├── backend/
