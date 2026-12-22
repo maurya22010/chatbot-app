@@ -40,6 +40,7 @@ class Settings:
     port: int
     ssl_cert_file: str
     ssl_key_file: str
+    weather_api_key: str
 
 
 def load_env(env_path: Path = BASE_DIR / ".env") -> None:
@@ -59,9 +60,10 @@ def get_settings() -> Settings:
     return Settings(
         api_key=os.environ.get("GROQ_API_KEY", "").strip(),
         model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b").strip(),
-        max_tokens=int(os.environ.get("MAX_TOKENS", "512")),
+        max_tokens=int(os.environ.get("MAX_TOKENS", "2048")),
         temperature=float(os.environ.get("TEMPERATURE", "0.3")),
         port=int(os.environ.get("PORT", "8000")),
         ssl_cert_file=os.environ.get("SSL_CERT_FILE", "").strip(),
         ssl_key_file=os.environ.get("SSL_KEY_FILE", "").strip(),
+        weather_api_key=os.environ.get("WEATHER_API_KEY", "").strip(),
     )

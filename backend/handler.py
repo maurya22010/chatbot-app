@@ -15,6 +15,8 @@ from backend.config import (
     get_settings,
 )
 from backend.validation import format_http_error_message, sanitize_and_validate_messages
+from backend.weather_client import extract_weather_location, fetch_weather_summary
+from backend.web_scraper import extract_first_url, fetch_webpage_summary
 
 JS_CONTENT_TYPE = "application/javascript; charset=utf-8"
 
@@ -48,6 +50,8 @@ def _is_rate_limited(client_ip: str) -> bool:
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml; charset=utf-8"),
+    "/og-image.jpg": ("og-image.jpg", "image/jpeg"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/js/main.js": ("js/main.js", JS_CONTENT_TYPE),
     "/js/markdown.js": ("js/markdown.js", JS_CONTENT_TYPE),
@@ -177,6 +181,32 @@ class ChatHandler(BaseHTTPRequestHandler):
         if validation_error:
             self.send_json(400, {"error": validation_error})
             return
+
+        if settings.weather_api_key:
+            system_text = safe_messages[0]["content"]
+            is_weather_mode = "weather forecaster" in system_text.lower()
+            location = extract_weather_location(safe_messages[-1]["content"], is_weather_mode=is_weather_mode)
+            if location:
+                weather_summary = fetch_weather_summary(location, settings.weather_api_key)
+                if weather_summary:
+                    safe_messages[0]["content"] = (
+                        f"{system_text}\n\n<live_weather_data>\n{weather_summary}\n</live_weather_data>"
+                    )
+
+        target_url = extract_first_url(safe_messages[-1]["content"])
+        if target_url:
+            page_summary, scrape_error = fetch_webpage_summary(target_url)
+            if page_summary:
+                safe_messages[0]["content"] = (
+                    f"{safe_messages[0]['content']}\n\n"
+                    f"Use the following fetched webpage content to answer the user's request:\n"
+                    f"<scraped_web_content>\n{page_summary}\n</scraped_web_content>"
+                )
+            elif scrape_error:
+                safe_messages[0]["content"] = (
+                    f"{safe_messages[0]['content']}\n\n"
+                    f"<scraped_web_error>{scrape_error}</scraped_web_error>"
+                )
 
         stream_started = False
         try:

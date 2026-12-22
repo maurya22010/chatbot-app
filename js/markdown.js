@@ -23,7 +23,8 @@ function renderInline(text, codeBlocks = []) {
         return match.toLowerCase() === "&amp;nbsp;" ? " " : "<br />";
       }
     )
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_, a, b) => `<strong>${a ?? b}</strong>`)
+    .replace(/(^|\s)\*\*([^\s][\s\S]*)$/, (_, lead, rest) => `${lead}<strong>${rest}</strong>`)
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
     .replace(/\[([^[\]]+)\]\((https?:\/\/[^\s()]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 
@@ -64,7 +65,7 @@ function extractCodeBlocks(normalized) {
   const codeBlocks = [];
   const fenceNormalized = normalized.replace(/```\s*<br\s*\/?>\s*```/gi, "```\n```");
   const withPlaceholders = fenceNormalized.replace(
-    /```([a-zA-Z0-9_+-]*)[ \t]*(?:\n|<br\s*\/?>)([\s\S]*?)```/gi,
+    /```([a-z0-9_+-]*)[ \t]*(?:\n|<br\s*\/?>)([\s\S]*?)```/gi,
     (fullMatch, lang, code) => {
       const idx = codeBlocks.length;
       const cleanCode = code.replace(/<br\s*\/?>/gi, "\n").replace(/\n$/, "");
@@ -134,16 +135,70 @@ function parseParagraphBlock(lines, startIndex) {
   return { html: `<p>${paraLines.join("<br />")}</p>`, nextIndex: i };
 }
 
+function tryRenderJson(rawTrimmed) {
+  if ((!rawTrimmed.startsWith("{") && !rawTrimmed.startsWith("[")) || rawTrimmed.includes("```")) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(rawTrimmed);
+    return renderCodeBlock("json", JSON.stringify(parsed, null, 2));
+  } catch {
+    return null;
+  }
+}
+
+function isHorizontalRule(trimmed) {
+  return trimmed.length >= 3 && (/^-+$/.test(trimmed) || /^\*+$/.test(trimmed));
+}
+
+function parseHeading(trimmed) {
+  let level = 0;
+  while (level < 6 && trimmed[level] === "#") {
+    level += 1;
+  }
+  if (level === 0 || (trimmed[level] !== " " && trimmed[level] !== "\t")) {
+    return null;
+  }
+  const text = trimmed.slice(level).trim();
+  return text ? `<h${level}>${renderInline(text)}</h${level}>` : null;
+}
+
+function parseNextBlock(lines, index, codeBlocks) {
+  const trimmed = lines[index].trim();
+  const codeMatch = trimmed.match(/^@@CODE_BLOCK_(\d+)@@$/);
+  if (codeMatch) {
+    return { html: codeBlocks[Number(codeMatch[1])], nextIndex: index + 1 };
+  }
+
+  const headingHtml = parseHeading(trimmed);
+  if (headingHtml) {
+    return { html: headingHtml, nextIndex: index + 1 };
+  }
+
+  if (isHorizontalRule(trimmed)) {
+    return { html: "<hr />", nextIndex: index + 1 };
+  }
+
+  if (trimmed.includes("|") && index + 1 < lines.length && isTableDivider(lines[index + 1])) {
+    return parseTableBlock(lines, index, codeBlocks);
+  }
+  if (/^[-*+]\s+/.test(trimmed)) {
+    return parseListBlock(lines, index, /^[-*+]\s+/, "ul");
+  }
+  if (/^\d+\.\s+/.test(trimmed)) {
+    return parseListBlock(lines, index, /^\d+\.\s+/, "ol");
+  }
+  if (trimmed.startsWith(">")) {
+    return parseQuoteBlock(lines, index);
+  }
+  return parseParagraphBlock(lines, index);
+}
+
 export function renderRichContent(markdown) {
   const normalized = markdown.replaceAll("\r\n", "\n");
-  const rawTrimmed = normalized.trim();
-  if ((rawTrimmed.startsWith("{") || rawTrimmed.startsWith("[")) && !rawTrimmed.includes("```")) {
-    try {
-      const parsed = JSON.parse(rawTrimmed);
-      return renderCodeBlock("json", JSON.stringify(parsed, null, 2));
-    } catch {
-      // Partial JSON while streaming or non-JSON text: fall through to Markdown rendering
-    }
+  const jsonHtml = tryRenderJson(normalized.trim());
+  if (jsonHtml !== null) {
+    return jsonHtml;
   }
 
   const { withPlaceholders, codeBlocks } = extractCodeBlocks(normalized);
@@ -152,46 +207,11 @@ export function renderRichContent(markdown) {
   let i = 0;
 
   while (i < lines.length) {
-    const trimmed = lines[i].trim();
-    if (!trimmed) {
+    if (!lines[i].trim()) {
       i += 1;
       continue;
     }
-
-    const codeMatch = trimmed.match(/^@@CODE_BLOCK_(\d+)@@$/);
-    if (codeMatch) {
-      html.push(codeBlocks[Number(codeMatch[1])]);
-      i += 1;
-      continue;
-    }
-
-    const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
-    if (headingMatch) {
-      const level = headingMatch[1].length;
-      html.push(`<h${level}>${renderInline(headingMatch[2])}</h${level}>`);
-      i += 1;
-      continue;
-    }
-
-    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
-      html.push("<hr />");
-      i += 1;
-      continue;
-    }
-
-    let block;
-    if (trimmed.includes("|") && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
-      block = parseTableBlock(lines, i, codeBlocks);
-    } else if (/^[-*+]\s+/.test(trimmed)) {
-      block = parseListBlock(lines, i, /^[-*+]\s+/, "ul");
-    } else if (/^\d+\.\s+/.test(trimmed)) {
-      block = parseListBlock(lines, i, /^\d+\.\s+/, "ol");
-    } else if (trimmed.startsWith(">")) {
-      block = parseQuoteBlock(lines, i);
-    } else {
-      block = parseParagraphBlock(lines, i);
-    }
-
+    const block = parseNextBlock(lines, i, codeBlocks);
     html.push(block.html);
     i = block.nextIndex;
   }

@@ -9,7 +9,7 @@ import {
   SYSTEM_PRESETS,
 } from "./storage.js";
 import { readSseStream, requestChatStream } from "./stream.js";
-import { validateInput } from "./validation.js";
+import { gradeResponse, validateInput } from "./validation.js";
 
 const messagesEl = document.getElementById("messages");
 const chatForm = document.getElementById("chat-form");
@@ -52,9 +52,49 @@ function clearValidationError() {
   validationMsgEl.hidden = true;
 }
 
-function attachCopyButton(wrapper, getText) {
+function formatPlainTextForCopy(rawText) {
+  return rawText
+    .replaceAll("&nbsp;", " ")
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+        return line.replace(/<br\s*\/?>/gi, "; ");
+      }
+      return line.replace(/<br\s*\/?>/gi, "\n");
+    })
+    .join("\n");
+}
+
+async function copyMessageContent(rawText, bubble) {
+  const plainText = formatPlainTextForCopy(rawText);
+  if (bubble && typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+    const clone = bubble.cloneNode(true);
+    clone.querySelectorAll(".code-copy-btn").forEach((btn) => btn.remove());
+    const htmlBlob = new Blob([clone.innerHTML], { type: "text/html" });
+    const textBlob = new Blob([plainText], { type: "text/plain" });
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ "text/html": htmlBlob, "text/plain": textBlob }),
+      ]);
+      return;
+    } catch {
+      // Fall back to plain text clipboard write
+    }
+  }
+  await navigator.clipboard.writeText(plainText);
+}
+
+function attachCopyButton(wrapper, getText, grade = null, bubble = null) {
   const actions = document.createElement("div");
   actions.className = "msg-actions";
+
+  if (grade) {
+    const badge = document.createElement("span");
+    badge.className = `grade-badge ${grade.ok ? "is-pass" : "is-warn"}`;
+    badge.textContent = `${grade.ok ? "✓" : "⚠"} ${grade.label}`;
+    actions.appendChild(badge);
+  }
 
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
@@ -62,7 +102,7 @@ function attachCopyButton(wrapper, getText) {
   copyBtn.textContent = "Copy";
   copyBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(getText());
+      await copyMessageContent(getText(), bubble);
       copyBtn.textContent = "Copied!";
       setTimeout(() => {
         copyBtn.textContent = "Copy";
@@ -82,7 +122,7 @@ function appendMessage(role, text, extraClass = "") {
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  if (role === "assistant" && !extraClass.includes("error")) {
+  if (!extraClass.includes("error") && text !== "Thinking...") {
     bubble.classList.add("rich-content");
     bubble.innerHTML = renderRichContent(text);
   } else {
@@ -91,7 +131,7 @@ function appendMessage(role, text, extraClass = "") {
 
   wrapper.appendChild(bubble);
   if (role === "assistant" && !extraClass.includes("error") && text !== "Thinking...") {
-    attachCopyButton(wrapper, () => text);
+    attachCopyButton(wrapper, () => text, null, bubble);
   }
   messagesEl.appendChild(wrapper);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -114,7 +154,8 @@ function setLoading(isLoading) {
 
 function finalizeAssistantReply(bubble, fullReply) {
   conversation.push({ role: "assistant", content: fullReply });
-  attachCopyButton(bubble.parentElement, () => fullReply);
+  const grade = gradeResponse(fullReply, systemPresetEl?.value || "default");
+  attachCopyButton(bubble.parentElement, () => fullReply, grade, bubble);
   saveConversation(conversation);
   updateTurnCount();
 }
@@ -234,7 +275,7 @@ chatForm.addEventListener("submit", (event) => {
     activeController.abort();
     return;
   }
-  sendMessage(promptInput.value);
+  void sendMessage(promptInput.value);
 });
 
 if (suggestionsEl) {
@@ -248,14 +289,14 @@ if (suggestionsEl) {
       systemPromptInput.value = SYSTEM_PRESETS[chip.dataset.preset];
       saveSystemPrompt(systemPromptInput.value);
     }
-    sendMessage(chip.dataset.prompt || chip.textContent);
+    void sendMessage(chip.dataset.prompt || chip.textContent);
   });
 }
 
 promptInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    sendMessage(promptInput.value);
+    void sendMessage(promptInput.value);
   }
 });
 

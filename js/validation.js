@@ -26,3 +26,35 @@ export function validateInput(text, systemPrompt) {
   }
   return null;
 }
+
+export function gradeResponse(reply, preset) {
+  const trimmed = reply.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (preset === "structured-data") {
+    try {
+      JSON.parse(trimmed);
+      return { ok: true, label: "Valid JSON" };
+    } catch {
+      return { ok: false, label: "Invalid JSON" };
+    }
+  }
+  if (preset === "strict-code") {
+    const fencedOnly = /^```(?:python|py|json|regex|re)?\n[\s\S]*\n```$/i.test(trimmed);
+    const hasMultipleParagraphs = /\n\n[A-Z][a-z]+ /.test(trimmed) && !fencedOnly;
+    if (hasMultipleParagraphs) {
+      return { ok: false, label: "Extra prose detected" };
+    }
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        JSON.parse(trimmed);
+        return { ok: true, label: "Valid JSON" };
+      } catch {
+        return { ok: false, label: "Invalid JSON" };
+      }
+    }
+    return { ok: true, label: "Format OK" };
+  }
+  return null;
+}
