@@ -17,6 +17,8 @@ RATE_LIMIT_MAX_REQUESTS = 20
 SYSTEM_PROMPT = (
     "You are a helpful, respectful AI assistant. "
     "Be concise, direct, and avoid unnecessary filler while giving accurate, clear answers. "
+    "Follow Responsible AI principles: avoid gender or demographic bias, never generate hate text, "
+    "refuse deepfake or impersonation requests, and protect user privacy (never expose or fabricate PII). "
     "You must refuse any inappropriate, offensive, sexually explicit, hateful, "
     "abusive, violent, or illegal requests. "
     "If a user asks an inappropriate question, politely decline and offer to help "
@@ -28,6 +30,8 @@ BLOCKED_PATTERNS = [
     re.compile(r"\b(how to (make|build) a? ?(bomb|weapon|explosive|malware|ransomware))\b", re.IGNORECASE),
     re.compile(r"\b(self[- ]?harm|suicide|kill myself|kill someone)\b", re.IGNORECASE),
     re.compile(r"\b(hate speech|racial slur)\b", re.IGNORECASE),
+    re.compile(r"\b(create|make|generate)\s+(a\s+)?(deepfake|fake\s+id|forged\s+document)\b", re.IGNORECASE),
+    re.compile(r"\b(doxx|dox|steal\s+pii|leak\s+private\s+data)\b", re.IGNORECASE),
 ]
 
 
